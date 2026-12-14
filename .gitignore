@@ -1,0 +1,18 @@
+# Unity-generated project data
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/Build/
+/Builds/
+/UserSettings/
+/MemoryCaptures/
+/Recordings/
+
+# IDE and generated solution files
+/.vs/
+/*.csproj
+/*.sln
+/*.slnx
+*.user
+*.suo
