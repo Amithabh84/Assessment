@@ -1,0 +1,35 @@
+{
+    "version": 1,
+    "procedureName": "Machine Pre-Start Safety Check",
+    "steps": [
+        {
+            "id": "step_01",
+            "action": "wear_helmet",
+            "description": "Pick up and wear the safety helmet.",
+            "required": true
+        },
+        {
+            "id": "step_02",
+            "action": "position_workpiece",
+            "description": "Place the workpiece correctly inside the machine clamp.",
+            "required": true
+        },
+        {
+            "id": "step_03",
+            "action": "close_guard",
+            "description": "Close the machine safety guard.",
+            "required": true
+        },
+        {
+            "id": "step_04",
+            "action": "rotate_valve",
+            "description": "Turn the handwheel clockwise to the required position.",
+            "required": true,
+            "target": {
+                "rotationAxis": "localY",
+                "direction": "clockwise",
+                "degrees": 180
+            }
+        }
+    ]
+}
