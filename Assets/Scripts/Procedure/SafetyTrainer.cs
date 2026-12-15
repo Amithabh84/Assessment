@@ -19,6 +19,9 @@ public class SafetyTrainer : MonoBehaviour
     string error, warning;
     bool moving, finished;
     public bool Dragging => held && held.action == Kind.position_workpiece;
+    // Rebuild only when a visible value changes, including warning expiry.
+    (int ticks, int step, int errors, int percent, bool done, string message) last;
+    string cached;
     public string Display
     {
         get
@@ -26,19 +29,30 @@ public class SafetyTrainer : MonoBehaviour
             if (error != null) return error;
             if (steps == null) return "Loading";
             float time = finished ? elapsed : Time.time - started;
-            string stats = $"{time:F1}s    Mistakes {mistakes}    Score {Mathf.Max(0,100-10*mistakes)}/100";
-            if (finished) return (mistakes == 0 ? "PASS" : "FAIL") + "\n" + stats;
-            string prompt = index == steps.Length ? "Click Start" : $"{index+1}/{steps.Length}  {steps[index].description}";
-            return prompt + $"\n{stats}    Wheel {wheel.Progress:P0}\n" + (Time.time < warningUntil ? warning : "");
+            int ticks = Mathf.FloorToInt(time * 10);
+            int percent = Mathf.RoundToInt(wheel.Progress * 100);
+            string message = !finished && Time.time < warningUntil ? warning : null;
+            var state = (ticks, index, mistakes, percent, finished, message);
+            if (cached != null && last == state) return cached;
+            last = state;
+            string stats = $"{ticks / 10}.{ticks % 10}s    Mistakes {mistakes}    Score {Mathf.Max(0,100-10*mistakes)}/100";
+            if (finished) cached = (mistakes == 0 ? "PASS" : "FAIL") + "\n" + stats;
+            else
+            {
+                string prompt = index == steps.Length ? "Click Start" : $"{index+1}/{steps.Length}  {steps[index].description}";
+                cached = $"{prompt}\n{stats}    Wheel {percent}%\n{message}";
+            }
+            return cached;
         }
     }
     void Start()
     {
-        items = FindObjectsByType<TrainerItem>(FindObjectsSortMode.None);
+        items = FindObjectsByType<TrainerItem>();
         Restart();
     }
     public void Restart()
     {
+        cached = null;
         StopAllCoroutines();
         held = null;
         moving = finished = false;
@@ -74,7 +88,7 @@ public class SafetyTrainer : MonoBehaviour
                 wheel = matches[0].GetComponent<ValveSpinner>();
                 if (!wheel) return;
             }
-            else if (k != Kind.StartMachine && !matches[0].destination) return;
+            else if (k != Kind.StartMachine && (!matches[0].destination || matches[0].destination.IsChildOf(matches[0].transform))) return;
         }
         error = null;
     }

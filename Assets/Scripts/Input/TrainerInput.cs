@@ -7,36 +7,47 @@ public class TrainerInput : MonoBehaviour
     public SafetyTrainer trainer;
     public Transform orbitCenter;
     Plane plane;
-    Vector3 offset;
     Camera view;
+    bool orbiting;
     void Awake() => view = GetComponent<Camera>();
-    void OnDisable() { if (trainer) trainer.Release(); }
+    void OnDisable() { orbiting = false; if (trainer) trainer.Release(); }
     void Update()
     {
         if (!trainer) return;
-        if (Keyboard.current?.rKey.wasPressedThisFrame == true) { trainer.Restart(); return; }
+        if (Keyboard.current?.rKey.wasPressedThisFrame == true) { orbiting = false; trainer.Restart(); return; }
         var mouse = Mouse.current;
-        if (mouse == null) { trainer.Release(); return; }
+        if (mouse == null) { OnDisable(); return; }
         if (!mouse.leftButton.isPressed && !mouse.leftButton.wasPressedThisFrame)
         {
-            trainer.Release();
-            if (orbitCenter && mouse.rightButton.isPressed)
-                transform.RotateAround(orbitCenter.position, Vector3.up, mouse.delta.ReadValue().x * .25f);
+            orbiting = false;
+            if (mouse.leftButton.wasReleasedThisFrame)
+            {
+                Ray releaseRay = view.ScreenPointToRay(mouse.position.ReadValue());
+                if (trainer.Dragging && plane.Raycast(releaseRay, out float drop))
+                    trainer.Hold(releaseRay.GetPoint(drop), 0);
+                trainer.Release();
+            }
             return;
         }
         Ray ray = view.ScreenPointToRay(mouse.position.ReadValue());
-        if (mouse.leftButton.wasPressedThisFrame && Physics.Raycast(ray, out var hit))
+        if (mouse.leftButton.wasPressedThisFrame)
         {
-            var item = hit.collider.GetComponentInParent<TrainerItem>();
+            var item = Physics.Raycast(ray, out var hit) ? hit.collider.GetComponentInParent<TrainerItem>() : null;
+            orbiting = !item;
+            if (orbiting) return;
             trainer.Press(item);
             if (trainer.Dragging)
             {
                 plane = new Plane(Vector3.up, item.destination.position);
-                offset = plane.Raycast(ray, out float d) ? Vector3.ProjectOnPlane(item.transform.position-ray.GetPoint(d),Vector3.up) : Vector3.zero;
             }
         }
+        if (orbiting)
+        {
+            if (orbitCenter) transform.RotateAround(orbitCenter.position, Vector3.up, mouse.delta.ReadValue().x * .25f);
+            return;
+        }
         if (!trainer.Dragging) trainer.Hold(Vector3.zero, Time.deltaTime);
-        else if (plane.Raycast(ray, out float distance)) trainer.Hold(ray.GetPoint(distance)+offset,Time.deltaTime);
+        else if (plane.Raycast(ray, out float distance)) trainer.Hold(ray.GetPoint(distance),Time.deltaTime);
         if (!mouse.leftButton.isPressed) trainer.Release();
     }
 }
