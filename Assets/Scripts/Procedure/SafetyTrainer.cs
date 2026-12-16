@@ -20,7 +20,7 @@ public class SafetyTrainer : MonoBehaviour
     bool moving, finished;
     public bool CanEquipHelmet => error == null && !moving && !finished && !held && steps != null &&
         index < steps.Length && steps[index].action == "wear_helmet";
-    public bool InteractionBusy => moving || held;
+    public bool HelmetStep => error == null && steps != null && index < steps.Length && steps[index].action == "wear_helmet";
     public bool Dragging => held && held.action == Kind.position_workpiece;
     public event System.Action Changed;
     public event System.Action Interacted, Rejected, StepCompleted, TaskCompleted, Resetting;

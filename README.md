@@ -6,16 +6,16 @@ Unity 6.7 LTS (6000.7.0f1) · XR Interaction Toolkit 3.7.0
 
 Open the project in Unity Hub, then open Assets/Scenes/machine scene.unity and press Play. On Windows, unzip the whole build folder and run the .exe from that folder.
 
-1. Click the yellow helmet to put it on.
+1. Put on the yellow helmet in XR. The game switches to mouse controls as soon as the helmet is on.
 2. Drag the workpiece from the table into the clamp. It snaps into place when you let go.
 3. Click the guard to close it. Hold the left mouse button on the valve until it turns 180°.
 4. Press Start to see your time, mistakes and score. Each mistake costs 10 points. You need a clean run to pass.
 
-Drag the background to look around. Try pressing Start early to see the warning. Press R to start over on desktop.
+Drag the background to orbit. Try Start early for a warning. Press R on desktop to restart in XR.
 
 ## Trying the helmet in XR
 
-Before picking up the helmet, press F2. Choose the left hand with T or the right hand with Y. Move the mouse to guide the hand and scroll to reach forward or pull back. Hold G to grab the helmet. Bring it close to your head and release G. Press F2 again to finish the remaining checks on desktop.
+The trainer starts in XR. Choose the left hand with T or the right hand with Y. Move the mouse to guide the hand and scroll to reach forward or pull back. Hold G to grab the helmet. Bring it close to your head and release G. If you release too far away, the helmet returns to the table.
 
 ## Scripts
 
@@ -25,7 +25,7 @@ Before picking up the helmet, press F2. Choose the left hand with T or the right
 - `ValveSpinner.cs` — Tracks how far the valve has turned and stops it at the target angle.
 - `TrainerUI.cs` — Shows the current step, timer, warnings, progress and final result.
 - `TrainerAudio.cs` — Plays sounds for clicks, mistakes, completed steps and the end of the task.
-- `TrainerModeSwitch.cs` — Switches between desktop and XR without losing progress.
+- `TrainerModeSwitch.cs` — Uses XR for the helmet step and desktop controls for the rest.
 - `XRHelmetEquip.cs` — Equips the helmet when you release it within 42 cm of the headset.
 - `CreateHelmetDemo.cs` — Creates the separate helmet demo scene in the Unity Editor.
 
