@@ -6,6 +6,7 @@ public class TrainerInput : MonoBehaviour
 {
     public SafetyTrainer trainer;
     public Transform orbitCenter;
+    [System.NonSerialized] public RectTransform modeButton;
     Plane plane;
     Camera view;
     bool orbiting;
@@ -32,6 +33,7 @@ public class TrainerInput : MonoBehaviour
         Ray ray = view.ScreenPointToRay(mouse.position.ReadValue());
         if (mouse.leftButton.wasPressedThisFrame)
         {
+            if (modeButton && RectTransformUtility.RectangleContainsScreenPoint(modeButton, mouse.position.ReadValue())) return;
             var item = Physics.Raycast(ray, out var hit) ? hit.collider.GetComponentInParent<TrainerItem>() : null;
             orbiting = !item;
             if (orbiting) return;

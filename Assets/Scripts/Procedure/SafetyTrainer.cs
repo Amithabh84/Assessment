@@ -18,33 +18,28 @@ public class SafetyTrainer : MonoBehaviour
     float started, elapsed, warningUntil;
     string error, warning;
     bool moving, finished;
+    public bool CanEquipHelmet => error == null && !moving && !finished && !held && steps != null &&
+        index < steps.Length && steps[index].action == "wear_helmet";
+    public bool InteractionBusy => moving || held;
     public bool Dragging => held && held.action == Kind.position_workpiece;
-    // Rebuild only when a visible value changes, including warning expiry.
-    (int ticks, int step, int errors, int percent, bool done, string message) last;
-    string cached;
-    public string Display
-    {
-        get
-        {
-            if (error != null) return error;
-            if (steps == null) return "Loading";
-            float time = finished ? elapsed : Time.time - started;
-            int ticks = Mathf.FloorToInt(time * 10);
-            int percent = Mathf.RoundToInt(wheel.Progress * 100);
-            string message = !finished && Time.time < warningUntil ? warning : null;
-            var state = (ticks, index, mistakes, percent, finished, message);
-            if (cached != null && last == state) return cached;
-            last = state;
-            string stats = $"{ticks / 10}.{ticks % 10}s    Mistakes {mistakes}    Score {Mathf.Max(0,100-10*mistakes)}/100";
-            if (finished) cached = (mistakes == 0 ? "PASS" : "FAIL") + "\n" + stats;
-            else
-            {
-                string prompt = index == steps.Length ? "Click Start" : $"{index+1}/{steps.Length}  {steps[index].description}";
-                cached = $"{prompt}\n{stats}    Wheel {percent}%\n{message}";
-            }
-            return cached;
-        }
-    }
+    public event System.Action Changed;
+    public event System.Action Interacted, Rejected, StepCompleted, TaskCompleted, Resetting;
+    public int Completed => index;
+    public int Total => steps?.Length ?? 0;
+    public int Mistakes => mistakes;
+    public int Score => Mathf.Max(0, 100 - mistakes * 10);
+    public bool Finished => finished;
+    bool valveDismissed;
+    public bool ShowValve => !finished && error == null && steps != null && !valveDismissed &&
+        (RotationProgress >= 1f || (index < steps.Length && steps[index].action == "rotate_valve"));
+    public bool Turning => held && held.action == Kind.rotate_valve;
+    public float RotationProgress => wheel ? wheel.Progress : 0;
+    public int Seconds => Mathf.FloorToInt(finished ? elapsed : Time.time - started);
+    public string Warning => !finished && Time.time < warningUntil ? warning : null;
+    public string Instruction => error ?? (steps == null ? "Loading" :
+        finished ? (mistakes == 0 ? "PASSED - R to restart" : "FAILED - R to retry") :
+        index == steps.Length ? "Press Start" : steps[index].description);
+
     void Start()
     {
         items = FindObjectsByType<TrainerItem>();
@@ -52,10 +47,15 @@ public class SafetyTrainer : MonoBehaviour
     }
     public void Restart()
     {
-        cached = null;
+        Resetting?.Invoke();
+        ResetProcedure();
+        Changed?.Invoke();
+    }
+    void ResetProcedure()
+    {
         StopAllCoroutines();
         held = null;
-        moving = finished = false;
+        valveDismissed = moving = finished = false;
         index = mistakes = 0;
         started = Time.time;
         warningUntil = 0;
@@ -94,19 +94,25 @@ public class SafetyTrainer : MonoBehaviour
     }
     void Reject(string reason)
     {
+        if (ShowValve) valveDismissed = true;
         mistakes++;
+        Rejected?.Invoke();
         warning = reason;
         warningUntil = Time.time + 2;
+        Changed?.Invoke();
     }
-    public void Press(TrainerItem item)
+    public void Press(TrainerItem item, bool alreadyGrabbed = false)
     {
         if (!item || error != null || steps == null || finished || held) return;
+        if (!alreadyGrabbed) Interacted?.Invoke();
         if (moving) { Reject("Wait for movement to finish."); return; }
         if (item.action == Kind.StartMachine)
         {
             if (index < steps.Length) { Reject("Start locked. Finish the checks first."); return; }
             finished = true;
             elapsed = Time.time - started;
+            TaskCompleted?.Invoke();
+            Changed?.Invoke();
             return;
         }
         if (index >= steps.Length || steps[index].action != item.action.ToString())
@@ -115,9 +121,17 @@ public class SafetyTrainer : MonoBehaviour
             return;
         }
         warningUntil = 0;
+        if (item.action == Kind.rotate_valve) valveDismissed = false;
         if (item.action == Kind.rotate_valve || item.action == Kind.position_workpiece) held = item;
         else StartCoroutine(Move(item));
+        Changed?.Invoke();
     }
+    void CompleteStep()
+    {
+        index++;
+        StepCompleted?.Invoke();
+    }
+
     IEnumerator Move(TrainerItem item)
     {
         moving = true;
@@ -132,7 +146,8 @@ public class SafetyTrainer : MonoBehaviour
         }
         item.Snap();
         moving = false;
-        index++;
+        CompleteStep();
+        Changed?.Invoke();
     }
     public void Hold(Vector3 point, float seconds)
     {
@@ -140,20 +155,24 @@ public class SafetyTrainer : MonoBehaviour
         else if (held && wheel.Turn(steps[index].target.degrees, seconds))
         {
             held = null;
-            index++;
+            CompleteStep();
+            Changed?.Invoke();
         }
     }
     public void Release()
     {
+        if (!held) return;
         if (Dragging)
         {
             if (Vector3.Distance(held.transform.position,held.destination.position) <= snapRadius)
             {
                 held.Snap();
-                index++;
+                CompleteStep();
             }
             else { held.Restore(); Reject("Drop closer to the clamp."); }
         }
         held = null;
+        Changed?.Invoke();
     }
 }
+
